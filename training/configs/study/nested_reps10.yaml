@@ -1,0 +1,51 @@
+# =====================================================================
+# Replicate study: fixed recipe, fixed panel, 10 independent replicates.
+# Supersedes nested_sft1grpo2_seeds.yaml (9 arms x 3 seeds).
+# =====================================================================
+study: nested_reps10_v1
+recipe: recipe/sft1_grpo2
+execution: execution/auto
+data: data/stratified_k64_legacy01      # reads notebook 01's output folder directly
+
+# ---- Training conditions: switch each on or off ---------------------
+conditions:
+  complete:                      # n complete reviews per book; rating target = those n ratings
+    enabled: true
+    rating_only: none
+  incomplete:                    # n complete + (64 - n) rating-only records; rating target = all 64
+    enabled: false
+    rating_only: all
+
+budgets: [64, 32, 16, 8, 4]      # complete reviews per book; n = 64 is identical in both
+                                 # conditions and is trained once ("full64")
+
+# ---- Replicates ------------------------------------------------------
+replicates:
+  count: 10                      # >= 10: detects a mean paired difference about
+                                 # equal to its between-replicate SD (80% power)
+  # What changes from one replicate to the next. Every stream gets its own
+  # seed, derived as sha256(study | replicate | stream), so streams are
+  # independent and any one can be pinned for a variance-decomposition run.
+  vary:
+    training: true               # lora_init, sft_data_order, sft_dropout, grpo_book_order,
+                                 # grpo_rollout, grpo_step_shuffle
+    selection: true              # which n of the 64 reviews; true = new nested family per replicate
+                                 # false = every replicate reuses the family below
+  selection_seed_replicate_1: 20260926   # replicate 1 reuses the existing nested family
+  share_across_arms: true        # all arms of a replicate use the same seeds (paired blocks)
+
+# ---- Optional variance-decomposition block ---------------------------
+decomposition:
+  enabled: false                 # 5 extra runs: training-only spread at the noisiest arm
+  arm: complete4
+  pin: [selection]               # keep replicate 1's selection family
+  extra_replicates: [11, 12, 13, 14, 15]
+
+hardware:
+  block_by_replicate: true       # every arm of one replicate on the same GPU model
+
+evaluation:                      # notebook 03 settings, identical for every run
+  books: selected_books.json     # the existing 200 held-out books
+  sampling_seed: 123
+  samples_per_book: 128
+  checkpoints: [sft1, grpo2]     # sft/final_adapter and grpo/final_adapter

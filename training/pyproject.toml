@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gda"
+version = "0.1.0"
+description = "Goodreads distributional-alignment training: one code path for Colab and SLURM"
+requires-python = ">=3.10"
+dependencies = ["numpy", "pandas", "pyyaml", "scipy"]
+
+[project.optional-dependencies]
+# Install the pinned GPU stack with: pip install -r requirements/train.txt
+test = ["pytest"]
+
+[project.scripts]
+gda = "gda.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

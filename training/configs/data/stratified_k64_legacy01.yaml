@@ -1,0 +1,21 @@
+# Reads notebook 01's published output folder directly (no export step needed).
+# Paths are relative to env.project_root; absolute /content/drive paths stored
+# inside 01's manifests are relocated through env.path_aliases.
+source: legacy_01
+dataset_manifest: data/goodreads/processed/incomplete_trace_fixed_panel/stratified/K64_visible25_train3000_test750/dataset_manifest.json
+trace_condition: full_trace        # the 01 condition that exposes all 64 texts per book
+expected:
+  stratified: true
+  train_books: 3000
+  reviews_per_book: 64
+  review_token_cap: 512
+
+selection:
+  root: data/goodreads/processed/nested_complete_review_selections/stratified
+  legacy_family_file: stratified_K64_train3000_seed20260926_v1.json   # written by the nested complete 02 notebook
+  legacy_seed: 20260926            # replicate 1 reads this file; other seeds are built with the same algorithm
+  budgets: [32, 16, 8, 4]
+  new_family_dir: selections/stratified_K64_train3000                  # cache for replicate 2..10 families
+
+train_books_limit: null            # smoke overlay sets 8
+smoke_book_seed: 0

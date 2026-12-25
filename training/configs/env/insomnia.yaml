@@ -1,0 +1,14 @@
+# Columbia Insomnia, free tier (account "free"). Values come from scripts/slurm/site.env.
+#   GDA_PROJECT_ROOT = /insomnia001/depts/free/users/<UNI>/gda   (32 GB quota, NOT backed up)
+# The project root mirrors Drive's Openended_Text_Exploration/ layout, so 01's absolute
+# Colab paths map onto it and finished runs can be copied straight back to Drive.
+project_root: ${GDA_PROJECT_ROOT}
+scratch: ${GDA_SCRATCH:-/tmp/gda}           # per-job /tmp: compiler caches only
+hf_home: ${GDA_PROJECT_ROOT}/hf_home        # small: models live in base_models/, not the hub cache
+hf_offline: true                            # compute nodes: models are fetched once by setup on the login node
+base_models_dir: base_models                # <project>/base_models/<id>__<rev12>/ (about 7.5 GB for both)
+stage_data_to_scratch: false                # GPFS is fast and the docs list no node-local disk;
+stage_models_to_scratch: false              # copying 7.5 GB per job would only waste time and /tmp
+dataloader_workers: 4
+path_aliases:
+  - {from: /content/drive/MyDrive/Distributional_Alignment/Openended_Text_Exploration, to: "@project_root"}

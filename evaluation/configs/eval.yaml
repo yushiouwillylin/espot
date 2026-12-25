@@ -1,0 +1,199 @@
+# Goodreads RLDA replicate study: evaluation configuration.
+# Relative paths resolve against project_root. On a cluster set
+#   export GOODREADS_PROJECT_ROOT=/path/to/goodreads_da
+# (or pass --set project_root=...). Nothing else needs to change between Colab and cluster.
+
+project_root: ${GOODREADS_PROJECT_ROOT:-/content/drive/MyDrive/Distributional_Alignment/Openended_Text_Exploration}
+
+paths:
+  runs_dir: runs                                   # training run folders (run_contract.json inside)
+  models_dir: base_models                          # local model folders named like Qwen__Qwen2.5-3B-Instruct
+  panels_dir: eval_panels/rlda_v1                  # frozen evaluation panels (built once)
+  eval_root: eval_results/rlda_replicates_v1       # per-run outputs + _collected/ tables
+  scratch_dir: null                                # null: $SLURM_TMPDIR, $TMPDIR or /tmp
+
+rating_mode: grouped_3                             # must match the training runs' rating target
+
+# ---------------------------------------------------------------- runs
+study:
+  name: nested_reps10_v1                           # experiment_config.study in run_contract.json
+  run_glob: "nested_reps10_v1_*"
+  exclude_regex: "_(SMOKE|PILOT)$"                 # training test runs (gda --profile smoke|pilot)
+
+# Checkpoint label -> candidate folders inside the run dir; the first complete one is used.
+checkpoints:
+  sft: [sft/final_adapter, permanent_epoch_adapters/sft/epoch_1p00]
+  rlda2: [permanent_epoch_adapters/grpo/epoch_2p00, grpo/final_adapter]
+comparison:                                        # the one within-run comparison
+  reference: sft
+  candidate: rlda2
+
+base_model:
+  id: Qwen/Qwen2.5-3B-Instruct
+  revision: aa8e72537993ba99e69dfaafa59ed015b17504d1   # recorded in run_contract.json
+  local_dir: base_models/Qwen__Qwen2.5-3B-Instruct
+allow_model_download: false                        # true: snapshot_download missing models into models_dir
+
+# ---------------------------------------------------------------- panels
+# Each panel = a fixed set of 200 held-out books + their 64 human reviews.
+# Every panel excludes the stratified TRAINING books (the 3,000 books the models were trained on),
+# matched by item_key, book_id and work_id; `panels build` verifies the overlap is zero.
+#   pool_splits: which splits of the panel's dataset may supply books ("all" = every prompt_* split;
+#                a genre dataset's own train/test split is irrelevant for models trained on stratified data)
+#   selection.mode:
+#     import       item_keys from an existing selected_books.json (stratified: the same 200 books as before)
+#     hash_subset  first n books in a stable hash order (notebook 03's prepared_subset_v1 rule);
+#                  allow_fewer: take every eligible book if the pool has fewer than n (poetry has 147)
+#   budgets: which training budgets (complete reviews per book) are scored on this panel ("all" or a list)
+training_reference: {panel: stratified, splits: [train]}
+case_study_budget: 64                              # budget used for the detailed case-study table/figures
+data_root: data/goodreads/processed/incomplete_trace_fixed_panel
+panels:
+  stratified:
+    dataset: ${data_root}/stratified/K64_visible25_train3000_test750
+    pool_splits: [test]
+    selection:
+      mode: import
+      path: eval_results/goodreads_tracecondition_SFT2_GRPO2_20261004_stratified_test_n200/full/selected_books.json
+      fallback: {mode: hash_subset, n: 200, seed: 123}
+    budgets: all
+  young_adult:
+    dataset: ${data_root}/young_adult/K64_visible25
+    pool_splits: all
+    selection: {mode: hash_subset, n: 200, seed: 123, allow_fewer: true}
+    budgets: [64]
+  mystery_thriller_crime:
+    dataset: ${data_root}/mystery_thriller_crime/K64_visible25_trainmax3000
+    pool_splits: all
+    selection: {mode: hash_subset, n: 200, seed: 123, allow_fewer: true}
+    budgets: [64]
+  history_biography:
+    dataset: ${data_root}/history_biography/K64_visible25_trainmax3000
+    pool_splits: all
+    selection: {mode: hash_subset, n: 200, seed: 123, allow_fewer: true}
+    budgets: [64]
+  children:
+    dataset: ${data_root}/children/K64_visible25_trainmax3000
+    pool_splits: all
+    selection: {mode: hash_subset, n: 200, seed: 123, allow_fewer: true}
+    budgets: [64]
+  romance:
+    dataset: ${data_root}/romance/K64_visible25_trainmax3000
+    pool_splits: all
+    selection: {mode: hash_subset, n: 200, seed: 123, allow_fewer: true}
+    budgets: [64]
+  fantasy_paranormal:
+    dataset: ${data_root}/fantasy_paranormal/K64_visible25_trainmax3000
+    pool_splits: all
+    selection: {mode: hash_subset, n: 200, seed: 123, allow_fewer: true}
+    budgets: [64]
+  comics_graphic:
+    dataset: ${data_root}/comics_graphic/K64_visible25_trainmax3000
+    pool_splits: all
+    selection: {mode: hash_subset, n: 200, seed: 123, allow_fewer: true}
+    budgets: [64]
+  poetry:
+    dataset: ${data_root}/poetry/K64_eval147        # evaluation-only dataset: at most 147 books
+    pool_splits: all
+    selection: {mode: hash_subset, n: 200, seed: 123, allow_fewer: true}
+    budgets: [64]
+human_reviews_per_book: 64                         # every panel book must have exactly this many
+
+# ---------------------------------------------------------------- generation
+generation:
+  eval_seed: 123
+  valid_per_book: 64              # first N support-valid samples per book are scored
+  validity_attempts: 64           # validity/format rates use the first N attempts
+  first_round_attempts: 72        # attempts per book in round 0 (covers ~4% invalid)
+  topup_min_attempts: 8
+  max_topup_rounds: 6
+  temperature: 1.0
+  top_p: 0.95
+  max_new_tokens: 768             # 512 review tokens + 256 JSON overhead (notebook 03 container)
+  json_early_stop: true
+  parse_policy: recover_formatting
+vllm:
+  gpu_memory_utilization: 0.90
+  max_model_len: 4096
+  max_num_seqs: auto
+  max_num_batched_tokens: auto
+  max_lora_rank: 64
+  enable_prefix_caching: true
+  books_per_chunk: 50             # resume granularity; a chunk is committed to disk at once
+
+# ---------------------------------------------------------------- features
+features:
+  storage_dtype: float16          # embeddings are L2-normalised; distances computed in float32
+  token_budget: auto              # padded tokens per forward batch (auto by GPU memory)
+  encoders:
+    reward_qwen:                  # main embedder (same model/settings as the RLDA reward)
+      model_id: Qwen/Qwen3-Embedding-0.6B
+      revision: 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3   # the reward's pinned revision (training recipe)
+      pooling: last
+      max_length: 1536
+      prefix: ""
+      long_text_policy: error
+      output_dim: 1024
+    heldout_bge_m3:
+      model_id: BAAI/bge-m3
+      pooling: cls
+      max_length: 8192
+      prefix: ""
+      long_text_policy: error
+      output_dim: null
+    heldout_e5:
+      model_id: intfloat/e5-large-v2
+      pooling: mean
+      max_length: 512
+      prefix: "query: "
+      long_text_policy: chunk_mean
+      output_dim: null
+  classifiers:
+    sentiment5:
+      model_id: nlptown/bert-base-multilingual-uncased-sentiment
+      kind: categorical
+      max_length: 512
+      long_text_policy: chunk_mean
+    emotions:
+      model_id: SamLowe/roberta-base-go_emotions
+      kind: multilabel
+      max_length: 512
+      long_text_policy: chunk_mean
+
+# ---------------------------------------------------------------- storage (not part of the fingerprint)
+# Generated-review embeddings are ~160 MB per (panel, run), ~21 GB for the study. With false, they
+# are deleted once a run is DONE (texts in features/rows.parquet stay, so they can be re-encoded).
+# scripts/cluster/env.sh sets false on clusters with a small project quota (e.g. 32 GB).
+storage:
+  keep_generated_embeddings: ${GDA_EVAL_KEEP_EMBEDDINGS:-true}
+
+# ---------------------------------------------------------------- perplexity
+ppl:
+  enabled: true
+  mode: prefix_cache              # prefix_cache (fast) or full (notebook 03 path); parity-checked
+  parity_check_reviews: 64        # first book scored both ways; mismatch -> falls back to full
+  parity_tolerance: 0.02          # max |delta mean token NLL| per review
+  batch_size: 16
+  dtype: auto
+
+# ---------------------------------------------------------------- metrics
+metrics:
+  kernels: [rbf, imq]
+  h_multipliers: [0.5, 1.0, 2.0]
+  min_human_per_target: 2
+  min_generated_per_target: 4
+  emotion_threshold: 0.5
+  joint_mmd: true                 # addition: delta(rating) x kernel(text) MMD per book
+  bandwidth: {max_books: 200, max_texts: 64, seed: 123, freeze_from: null}
+  bootstrap_reps: 10000
+  alpha: 0.05
+  seed: 123
+
+# ---------------------------------------------------------------- smoke test
+# `gda-eval --smoke ...` writes under eval_panels/.../_smoke and eval_results/.../_smoke.
+smoke_overrides:
+  smoke_books: 3
+  generation: {valid_per_book: 8, validity_attempts: 8, first_round_attempts: 10, topup_min_attempts: 4}
+  vllm: {books_per_chunk: 2}
+  metrics: {bootstrap_reps: 200}
+  ppl: {parity_check_reviews: 8}

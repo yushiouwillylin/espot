@@ -1,0 +1,11 @@
+# Google Colab with Drive mounted.
+project_root: ${GDA_PROJECT_ROOT:-/content/drive/MyDrive/Distributional_Alignment/Openended_Text_Exploration}
+scratch: /content/gda_cache                 # local SSD; lost when the VM is recycled
+hf_home: /content/huggingface_cache
+hf_offline: false
+base_models_dir: base_models                # reuses the 02 notebooks' base_models/<id>__<rev12>/
+stage_data_to_scratch: true                 # copy 01 inputs (incl. the 0.5 GB embedding matrix) to SSD
+stage_models_to_scratch: true
+dataloader_workers: 2
+path_aliases:
+  - {from: /content/drive/MyDrive/Distributional_Alignment/Openended_Text_Exploration, to: "@project_root"}

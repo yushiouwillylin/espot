@@ -1,0 +1,11 @@
+# SLURM cluster. Export GDA_PROJECT_ROOT (shared, backed-up project storage) before running.
+project_root: ${GDA_PROJECT_ROOT}
+scratch: ${GDA_SCRATCH:-/tmp/gda}           # node-local disk; sbatch sets it to $SLURM_TMPDIR when present
+hf_home: ${GDA_PROJECT_ROOT}/hf_cache
+hf_offline: true                            # compute nodes: run `gda prefetch` on a login node first
+base_models_dir: base_models
+stage_data_to_scratch: true
+stage_models_to_scratch: true
+dataloader_workers: 4
+path_aliases:                               # 01's manifests store Colab paths; map them here
+  - {from: /content/drive/MyDrive/Distributional_Alignment/Openended_Text_Exploration, to: "@project_root"}

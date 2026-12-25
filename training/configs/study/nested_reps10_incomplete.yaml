@@ -1,0 +1,53 @@
+# =====================================================================
+# Incomplete-review replicate study: the paired companion of nested_reps10.
+#
+# At budget n each book trains on the SAME n complete reviews (rating + text) as the
+# complete study, plus its other 64 - n reviews as rating-only records:
+#   SFT    n complete targets  {"review_rating_group": ..., "review_text": "..."}<eos>
+#          64-n rating-only     {"review_rating_group": ..., "review_text": "      (no text, no <eos>)
+#   GRPO   rating target = all 64 ratings; text references = the n texts (unchanged reward)
+# n = 64 has no rating-only records, so it is the same run as the complete study's full64.
+#
+# The study NAME below is deliberately the complete study's name: every seed is derived
+# from (study name, replicate, stream), so incomplete replicate r reuses complete replicate
+# r's seeds and nested review selection exactly (common random numbers for the pairing).
+# Run folders differ by arm: nested_reps10_v1_incomplete8_rep02_<hash> vs ..._complete8_...
+# =====================================================================
+study: nested_reps10_v1          # SAME as configs/study/nested_reps10.yaml: do not change
+recipe: recipe/sft1_grpo2        # same recipe as the complete study
+execution: execution/auto
+data: data/stratified_k64_legacy01
+
+conditions:
+  complete:                      # off: the complete study has its own file
+    enabled: false
+    rating_only: none
+  incomplete:                    # n complete + (64 - n) rating-only records; rating target = all 64
+    enabled: true
+    rating_only: all
+
+budgets: [64, 32, 16, 8, 4]      # 64 -> "full64" (no rating-only records exist at n = 64);
+                                 # 32/16/8/4 -> incomplete32 ... incomplete4
+
+replicates:
+  count: 10
+  vary:
+    training: true
+    selection: true
+  selection_seed_replicate_1: 20260926   # the saved nested family, as in the complete study
+  share_across_arms: true
+
+decomposition:
+  enabled: false
+  arm: incomplete4
+  pin: [selection]
+  extra_replicates: [11, 12, 13, 14, 15]
+
+hardware:
+  block_by_replicate: true       # every arm of one replicate on the same GPU model
+
+evaluation:
+  books: selected_books.json
+  sampling_seed: 123
+  samples_per_book: 128
+  checkpoints: [sft1, grpo2]

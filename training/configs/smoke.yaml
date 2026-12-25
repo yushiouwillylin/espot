@@ -1,0 +1,16 @@
+# Smoke overlay (--smoke): the same code path at toy size, to check plumbing.
+# Never compare smoke numbers with real runs; smoke runs get their own _SMOKE folders.
+data:
+  train_books_limit: 8           # 8 training books, chosen with smoke_book_seed
+recipe:
+  sft:
+    batch_rows: 8                # complete4: 32 rows -> 4 SFT steps (milestones at 2 and 4)
+  grpo:
+    epochs: 1
+    num_generations: 4
+    completions_per_step: 4
+    books_per_rollout: 2         # 8 completions per vLLM call -> 2 steps per rollout, 8 steps total
+execution:
+  checkpointing:
+    rolling_every_steps: 2
+    logging_steps: 1

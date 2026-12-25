@@ -1,0 +1,17 @@
+# Pilot overlay (--profile pilot): the REAL recipe on all 3000 training books, stopped early.
+# Answers four questions before spending ~400 GPU-hours:
+#   1. Do the real batch shapes fit this GPU? (the longest SFT batch comes first)
+#   2. How many seconds per optimizer step, so how long will each full run take?
+#   3. Do checkpoints, milestone adapters and resume-after-kill work at real size?
+#   4. Do the logged loss / reward / KL numbers look sane?
+# Its learning-rate schedule decays over the capped steps, so never compare pilot numbers
+# with real runs; pilot runs get their own _PILOT folders.
+execution:
+  limits:
+    max_steps: {sft: 60, grpo: 80}   # SFT 60 x 48 rows; GRPO 20 rollouts of 4 books x 16
+  checkpointing:
+    rolling_every_steps: 40          # GRPO: 40 is a rollout boundary (4 steps per rollout)
+    keep_last: 2
+    logging_steps: 5
+  tracking:
+    progress_every_steps: 5
