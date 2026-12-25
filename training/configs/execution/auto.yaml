@@ -1,0 +1,70 @@
+# =====================================================================
+# Execution layer: how the fixed recipe is run on whatever GPU is present
+# ---------------------------------------------------------------------
+# These settings may differ between machines. None of them changes the
+# logical batch sizes, learning rates, epochs, rewards or sampling in the
+# recipe. The chosen plan is written to the run's execution.json.
+# =====================================================================
+execution: auto_fit_v1
+
+requirements:
+  bf16: required                 # compute capability >= 8.0 (Ampere or newer)
+  min_gpu_memory_gb: 22          # GiB; colocated GRPO floor (two 6.2 GB model copies + encoder + KV)
+
+precision:
+  tf32: true
+  deterministic_grpo_kernels: true   # torch.use_deterministic_algorithms during GRPO (as in 02)
+
+physical_batch:                  # how logical batches are split; first matching tier wins
+  sft_micro_rows: auto           # or an integer dividing recipe.sft.batch_rows (48)
+  grpo_micro_completions: auto   # or an integer dividing recipe.grpo.completions_per_step (16)
+  speed: standard                # standard | fast. "fast" is OPT-IN (GDA_SPEED=fast in site.env):
+                                 # bigger micro-batches / no activation recomputation where memory allows.
+                                 # Same math either way; the memory preflight checks the worst case first.
+  tiers:                         # standard: starting guesses by GPU memory (GiB)
+    - {min_gb: 70, sft_micro_rows: 48, grpo_micro_completions: 16}   # A100-80GB, H100 (= 02 settings)
+    - {min_gb: 36, sft_micro_rows: 16, grpo_micro_completions: 8}    # A100-40GB, A40, L40, L40S, A6000
+    - {min_gb: 20, sft_micro_rows: 6,  grpo_micro_completions: 2}    # L4, A10G, A30, RTX 3090/4090
+  fast_tiers:                    # fast (opt-in)
+    - {min_gb: 120, sft_micro_rows: 48, grpo_micro_completions: 8,   # H200 (141 GB), B200: GRPO update
+       gradient_checkpointing: {sft: true, grpo: false},             # without activation recomputation
+       vllm_target_gib: 20}                                          # (worst case ~65 GB at micro 8);
+                                                                     # vLLM 20 GiB instead of 30% (42 GiB)
+    - {min_gb: 70, sft_micro_rows: 48, grpo_micro_completions: 16}   # A100-80GB, H100: as standard
+    - {min_gb: 36, sft_micro_rows: 16, grpo_micro_completions: 16}   # L40, L40S, A6000: GRPO micro 16 (half the
+                                                                     # update passes); fits with checkpointing
+    - {min_gb: 20, sft_micro_rows: 6,  grpo_micro_completions: 2}    # as standard
+
+memory_preflight: true           # one forward+backward at the worst-case batch shape before each stage
+memory_savers:
+  gradient_checkpointing: true   # non-reentrant; a tier may override it per stage
+  liger_sft: auto                # on when liger-kernel is installed
+  liger_kernel_config: {rope: true, cross_entropy: false, fused_linear_cross_entropy: true,
+                        rms_norm: true, swiglu: true}
+
+vllm:
+  memory: auto                   # auto = max(0.30, auto_target_gib / GPU GiB), capped at 0.60
+  auto_target_gib: 12.5          # weights 6.2 + KV for one worst-case 64-completion rollout + slack
+  seed_schema: logical_v2        # request seed = f(grpo_rollout stream seed, rollout index, request
+                                 # position, group size, prompt hash); independent of micro-batch
+  weight_sync: full_out_of_place # every rollout: all weights, LoRA targets merged out of place (02 behavior)
+
+reward_encoder:
+  batch: 128
+
+checkpointing:
+  rolling_every_steps: 100       # GRPO rounds this up to a rollout boundary
+  keep_last: 3
+  logging_steps: 50
+
+tracking:
+  report_to: none                # always on: <run>/progress/<stage>.jsonl + `gda progress`.
+                                 # Optional extra: tensorboard (pip install tensorboard) or
+                                 # wandb (set WANDB_MODE=offline on nodes without internet)
+  progress_every_steps: 10       # how often progress files are written (cheap: one small JSON line)
+
+limits:
+  max_steps: {sft: null, grpo: null}   # test profiles only; refused on real runs
+
+resume: strict                   # strict: refuse to resume under a different execution plan
+                                 # same_execution: allow it and record a new runtime segment

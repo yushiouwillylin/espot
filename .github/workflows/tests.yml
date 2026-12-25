@@ -1,0 +1,18 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install (CPU only, no GPU stack)
+        run: pip install "numpy<3" "pandas>=2,<2.4" pyarrow pyyaml scipy matplotlib pytest
+      - name: training
+        run: PYTHONPATH=training/src python -m pytest -q training/tests
+      - name: evaluation
+        run: cd evaluation && python tests/run_tests.py
+      - name: release checks
+        run: PYTHONPATH=training/src:evaluation python -m pytest -q tests

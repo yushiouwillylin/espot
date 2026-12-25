@@ -1,0 +1,116 @@
+# =====================================================================
+# Fixed training recipe for the seed study  (Science layer)
+# ---------------------------------------------------------------------
+# Every value is copied from the nested 02 notebooks (Section 0 plus the
+# settings hardcoded in later cells). The ONLY intended change is
+#   sft.epochs: 2 -> 1
+# Library defaults the notebooks relied on implicitly (Transformers 4.56.2,
+# TRL 0.21.0, PEFT 0.18.0) are written out so the recipe no longer depends
+# on which library version happens to be installed.
+#
+# Nothing in this file may differ between arms or replicates of one study.
+# GPU-dependent knobs (micro-batch, accumulation, vLLM memory) live in
+# configs/execution/auto.yaml and never change the logical batch below.
+# =====================================================================
+recipe: sft1_grpo2_v1
+
+model:
+  id: Qwen/Qwen2.5-3B-Instruct
+  revision: aa8e72537993ba99e69dfaafa59ed015b17504d1
+  dtype: bfloat16                # POLICY_PRECISION; bf16-capable GPU required
+  attention: sdpa
+
+lora:                            # was hardcoded in lora_config()
+  r: 8
+  alpha: 16
+  dropout: 0.05                  # active during SFT; GRPO disables all dropout
+  bias: none
+  target_modules: [q_proj, v_proj]
+  init: peft_default             # A: Kaiming-uniform, B: zeros (PEFT default)
+
+format:
+  rating_mode: grouped_3         # low = 1-2 stars, neutral = 3, high = 4-5
+  json_fields: [review_rating_group, review_text]   # exact order, nothing else
+  json_separators: [", ", ": "]
+  review_text_max_tokens: 512    # policy-tokenizer tokens (MAX_REVIEW_TEXT_TOKENS)
+  json_overhead_tokens: 256      # completion container = 512 + 256 = 768
+  prompt_max_tokens: 3072        # container; longest real prompt is 1,030
+  prompt: metadata_only          # generation_prompt cut at "### Task" + SYSTEM/TASK messages
+  chat_template: model_default   # add_generation_prompt=True
+
+sft:
+  epochs: 1                      # CHANGED from 2
+  learning_rate: 1.0e-5
+  batch_rows: 48                 # LOGICAL rows per optimizer step (any GPU)
+  lr_schedule: linear            # decays to 0 at the end of epoch 1
+  warmup_ratio: 0.0
+  optimizer: adamw_torch_fused
+  adam_beta1: 0.9                # Transformers default
+  adam_beta2: 0.999              # Transformers default
+  adam_epsilon: 1.0e-8           # Transformers default
+  weight_decay: 0.0              # Transformers default
+  max_grad_norm: 1.0             # Transformers default
+  loss: masked_token_mean_ce     # prompt tokens masked (-100)
+  targets:
+    complete_row: full JSON + EOS
+    rating_only_row: '{"review_rating_group": "<label>", "review_text": "'   # no EOS
+  group_by_length: true          # Transformers LengthGroupedSampler over the logical batch
+  max_length: 3841               # container only; no row is truncated (longest ~1,560)
+  milestone_every_epochs: 0.5    # permanent adapters at 0.5 and 1.0
+
+grpo:
+  init_from: sft_final_adapter   # each run's own SFT adapter
+  epochs: 2
+  learning_rate: 1.0e-6
+  lr_schedule: linear
+  warmup_ratio: 0.0
+  optimizer: adamw_torch_fused
+  adam_beta1: 0.9
+  adam_beta2: 0.999
+  adam_epsilon: 1.0e-8
+  weight_decay: 0.0
+  max_grad_norm: 1.0
+  num_generations: 16            # completions per book (one advantage group)
+  completions_per_step: 16       # LOGICAL: completions per optimizer step. TRL 0.21 shuffles each
+                                 # rollout before splitting it, so a step mixes the rollout's books
+  books_per_rollout: 4           # LOGICAL: 64 completions per vLLM call -> 4 optimizer steps
+  num_iterations: 1
+  loss_type: grpo                # per-sequence token mean, then mean over sequences
+  beta: 0.0                      # no KL term, no reference model
+  epsilon: 0.2                   # TRL default PPO-style clip (both sides)
+  importance_sampling_level: token   # TRL default
+  scale_rewards: true            # advantages divided by the group's reward std
+  mask_truncated_completions: false
+  disable_dropout: true
+  shuffle_books: true
+  sampling:
+    temperature: 1.0
+    top_p: 0.95
+    top_k: null
+    min_p: null
+    repetition_penalty: 1.0
+    guided_decoding: null
+  milestone_every_epochs: 0.5    # permanent adapters at 0.5, 1.0, 1.5, 2.0
+
+reward:                          # joint_output_rating_text_reward_v1
+  lambda_rating: 0.2
+  lambda_text: 0.8
+  valid_json_bonus: 0.01
+  invalid_reward: -10.0          # bad JSON, wrong fields/order, empty review, or review > 512 tokens
+  min_same_rating_generations: 2 # text term needs >= 2 valid peers with the same rating
+  human_text_refs_cap: 64        # never binds: a cell holds at most n selected texts
+  rating_term: p_human(r) - (count_r - 1) / (G - 1), z-scored over the book's valid completions
+  text_term: mean L2 to same-rating peers - mean L2 to same-rating human texts, z-scored where defined
+  rating_target: derived_from_view   # all ratings the training view keeps
+  encoder:
+    id: Qwen/Qwen3-Embedding-0.6B
+    revision: 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
+    pooling: last_token
+    normalize: l2
+    dim: 1024
+    dtype: bfloat16              # NOTE: notebook 01 embedded the human side in float16
+    max_tokens: 1536             # audit ceiling: error, never truncate
+    text_cleaning: html_unescape, <br> -> space, strip tags, collapse whitespace
+
+seeds:
+  train: 123                     # placeholder; each replicate derives its own stream seeds

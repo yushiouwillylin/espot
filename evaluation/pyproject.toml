@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gda-eval"
+version = "1.1.0"
+description = "Per-run evaluation for the Goodreads RLDA replicate study (ported from notebook 03)"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "pandas", "pyarrow", "pyyaml", "matplotlib"]
+
+[project.optional-dependencies]
+gpu = ["vllm", "torch", "transformers>=4.56.2", "peft>=0.18.0", "huggingface_hub"]
+
+[project.scripts]
+gda-eval = "gda_eval.cli:main"
+
+[tool.setuptools]
+packages = ["gda_eval"]

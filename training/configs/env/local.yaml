@@ -1,0 +1,11 @@
+# A workstation with a GPU. Export GDA_PROJECT_ROOT.
+project_root: ${GDA_PROJECT_ROOT}
+scratch: ${GDA_SCRATCH:-/tmp/gda}
+hf_home: ${HF_HOME:-~/.cache/huggingface}
+hf_offline: false
+base_models_dir: base_models
+stage_data_to_scratch: false
+stage_models_to_scratch: false
+dataloader_workers: 4
+path_aliases:
+  - {from: /content/drive/MyDrive/Distributional_Alignment/Openended_Text_Exploration, to: "@project_root"}

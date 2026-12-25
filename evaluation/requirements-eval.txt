@@ -1,0 +1,6 @@
+# The evaluation runs in the training environment (the paper's evaluation did: torch 2.8.0, vLLM 0.10.2,
+# transformers 4.56.2, PEFT 0.18.0). gda-eval writes eval_root/_env_lock.json on first use and refuses GPU stages
+# under different vllm/torch/transformers/peft versions, so keep one environment for a whole study.
+-r ../training/requirements/train.txt
+sentencepiece>=0.2.0
+matplotlib>=3.8
