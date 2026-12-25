@@ -1,10 +1,33 @@
 cff-version: 1.2.0
 message: "If you use this code, the adapters or the results, please cite the paper."
-title: "ESPOT: Energy Score POst-Training (code, adapters and results for the Goodreads experiments)"
+title: "Aligning LLMs with Human Response Distributions via Energy Score Post-Training: code, adapters and results"
 authors:
   - family-names: Lin
     given-names: Yu-Shiou Willy
-  # TODO: co-authors
+    affiliation: Columbia University
+  - family-names: Wang
+    given-names: Kaizheng
+    affiliation: Columbia University
+  - family-names: Duan
+    given-names: Yaqi
+    affiliation: New York University
+  - family-names: Iyengar
+    given-names: Garud
+    affiliation: Columbia University
 repository-code: "https://github.com/yushiouwillylin/espot"
 license: MIT
 type: software
+preferred-citation:
+  type: article
+  title: "Aligning LLMs with Human Response Distributions via Energy Score Post-Training"
+  authors:
+    - family-names: Lin
+      given-names: Yu-Shiou Willy
+    - family-names: Wang
+      given-names: Kaizheng
+    - family-names: Duan
+      given-names: Yaqi
+    - family-names: Iyengar
+      given-names: Garud
+  year: 2026
+  journal: "arXiv preprint"

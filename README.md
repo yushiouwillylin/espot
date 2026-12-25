@@ -1,6 +1,7 @@
-# ESPOT: Energy Score POst-Training for distributional alignment
+# ESPOT: Aligning LLMs with Human Response Distributions via Energy Score Post-Training
 
-Code, adapters and results for the Goodreads experiments of the ESPOT paper. ESPOT fine-tunes a language model so
+Code, adapters and results for the Goodreads experiments of *Aligning LLMs with Human Response Distributions via Energy Score Post-Training* (Yu-Shiou Willy Lin, Kaizheng Wang,
+Yaqi Duan, Garud Iyengar; Columbia University and New York University). ESPOT fine-tunes a language model so
 that the **distribution** of its responses to a prompt matches the distribution of human responses, using an energy-score
 reward inside GRPO. Here, Qwen2.5-3B-Instruct learns to write book reviews (a rating group and a review text) whose
 distribution matches each book's human reviews on Goodreads.
@@ -67,9 +68,10 @@ License). The Goodreads data (Wan & McAuley, 2018; Wan et al., 2019) is for acad
 ## Citation
 
 ```bibtex
-@article{espot2026,
-  title  = {TODO},
-  author = {TODO},
-  year   = {2026}
+@article{lin2026espot,
+  title   = {Aligning {LLMs} with Human Response Distributions via Energy Score Post-Training},
+  author  = {Lin, Yu-Shiou Willy and Wang, Kaizheng and Duan, Yaqi and Iyengar, Garud},
+  journal = {arXiv preprint},
+  year    = {2026}
 }
 ```

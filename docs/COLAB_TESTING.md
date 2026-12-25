@@ -57,5 +57,5 @@ skipped). Passed if the training cell ends with `sft=done grpo=done`, the evalua
 ## 7. Make public
 
 When you decide to release: on GitHub, Settings → General → Danger zone → Change visibility; on Hugging Face, each
-repository's Settings → Make public. Before that, fill in the paper title, authors and BibTeX in `README.md`,
-`CITATION.cff` and the two model/dataset cards.
+repository's Settings → Make public. Once the paper has its arXiv number, add it to the BibTeX in `README.md`,
+`CITATION.cff` and the two cards (cell 7 of the upload notebook).
