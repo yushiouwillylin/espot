@@ -10,7 +10,8 @@ the last lines of its output.
   `GH_TOKEN` (key icon in the left bar) and allow notebook access. Open a notebook from GitHub in Colab with
   File → Open notebook → GitHub (tick "Include private repos").
 * **Hugging Face:** create a token at huggingface.co/settings/tokens. **Write** for the upload notebook, **Read** is
-  enough for the examples. Type it only into Colab's login prompt.
+  enough for the examples. Save it as a Colab secret named `HF_TOKEN` (key icon, Notebook access on): the
+  notebooks use it automatically. Otherwise type it into Colab's login prompt; never paste it into a cell.
 
 ## 1. Stage the adapters and results (dry run, CPU runtime, ~30–60 min)
 
@@ -38,7 +39,7 @@ huggingface.co/Willy719, marked private.
 
 ## 4. Tier 0 from Hugging Face (new session, CPU)
 
-`examples/01_reproduce_paper.ipynb` with the defaults (`DATA_SOURCE = "hub"`). Run `huggingface_hub.login()` first
+`examples/01_reproduce_paper.ipynb` with the defaults (`DATA_SOURCE = "hub"`). With a Colab secret `HF_TOKEN` (Notebook access on) nothing else is needed; otherwise run `huggingface_hub.login()` first
 (read token). Passed if it matches step 2. Then `examples/04_epoch_ablation.ipynb`: passed if it prints
 `paper 1+0 and 1+2 reproduce Table 2` and writes the three `.tex` tables.
 
