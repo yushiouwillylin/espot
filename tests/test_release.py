@@ -128,3 +128,18 @@ def test_notebook_is_clean(nb_path):
         src = "\n".join(line[:len(line) - len(line.lstrip())] + "pass" if line.lstrip().startswith(("%", "!"))
                         else line for line in src.splitlines())
         ast.parse(src)
+
+
+def test_reproduce_notebook_keeps_each_study_to_its_own_arms():
+    """The incomplete study's collected tables also hold the complete<n> runs; load() must drop them (and vice versa)."""
+    import pandas as pd
+    nb = json.loads((ROOT / "examples" / "01_reproduce_paper.ipynb").read_text())
+    src = next("".join(c["source"]) for c in nb["cells"] if "def _own_runs(" in "".join(c["source"]))
+    ns = {"pd": pd}
+    exec(src[src.index("_OTHER_ARM"):src.index("def load(")], ns)
+    names = [f"nested_reps10_v1_{a}_rep01_0123abcd" for a in ("full64", "complete4", "incomplete4", "complete32")]
+    d = pd.DataFrame({"run_name": names + ["base"]})
+    arms = lambda study: set(ns["_own_runs"](study, d).run_name.str.extract(r"_v1_(\w+?)_rep")[0].dropna())
+    assert arms("incomplete") == {"full64", "incomplete4"}
+    assert arms("complete") == {"full64", "complete4", "complete32"}
+    assert len(ns["_own_runs"]("rating_dose", d)) == len(d)
